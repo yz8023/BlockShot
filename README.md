@@ -6,6 +6,10 @@
 
 > **许可说明**：本仓库尚未声明项目整体许可证；内置第三方编译依赖的权利和许可归各自权利人所有，使用前请核对。
 
+## 下载实验版
+
+- [1.4.0-lab 测试 APK（GitHub Releases）](https://github.com/yz8023/BlockShot/releases/tag/v1.4.0-lab)
+
 ## 启用与作用域
 
 1. 安装实验 APK（包名 `com.xiaokan.qzgflp.lab`，可覆盖相同签名的 1.3.0-lab；不会覆盖原 `com.xiaokan.qzgflp`）。为避免重复 Hook，先禁用原版模块及课程 APK 专用模块。
