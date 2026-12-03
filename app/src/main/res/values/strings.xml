@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">解除截图录像限制（实验版）</string>
+    <string name="module_description">在已授权设备上测试系统截图与安全图层捕获</string>
+</resources>

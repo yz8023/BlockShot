@@ -1,0 +1,24 @@
+package: name='com.xiaokan.qzgflp.lab' versionCode='140' versionName='1.4.0-lab' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'28'
+targetSdkVersion:'36'
+application-label:'解除截图录像限制（实验版）'
+application-icon-160:'res/mipmap-anydpi-v21/ic_launcher.xml'
+application-icon-65534:'res/mipmap-anydpi-v21/ic_launcher.xml'
+application-icon-65535:'res/mipmap-anydpi-v21/ic_launcher.xml'
+--- package metadata:
+--- assets/xposed_init
+com.xiaokan.qzgflp.LegacyEntry
+--- META-INF/xposed/java_init.list
+com.xiaokan.qzgflp.HookEntry
+--- META-INF/xposed/module.prop
+minApiVersion=102
+targetApiVersion=102
+staticScope=false
+autoHotReload=false
+--- META-INF/xposed/scope.list
+system
+com.android.systemui
+com.oplus.screenshot
+com.oplus.appplatform
+com.flyme.systemuiex
+com.miui.screenshot

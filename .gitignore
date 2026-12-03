@@ -1,0 +1,18 @@
+.gradle/
+build/
+*.apk
+*.apk.idsig
+*.keystore
+*.jks
+local.properties
+.idea/
+
+# Local and generated files
+.gradle/
+**/build/
+local.properties
+*.keystore
+*.jks
+*.pem
+*.key
+.env
