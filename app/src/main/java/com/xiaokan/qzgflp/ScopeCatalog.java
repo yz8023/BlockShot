@@ -32,7 +32,7 @@ final class ScopeCatalog {
     static List<String> applicable(List<String> recommended, Installed installed) {
         List<String> result = new ArrayList<>();
         for (String target : recommended)
-            if ("system".equals(target) || installed.contains(target)) result.add(target);
+            if ("system".equals(target) || "*".equals(target) || installed.contains(target)) result.add(target);
         return result;
     }
 
@@ -45,7 +45,7 @@ final class ScopeCatalog {
     static String label(String target) {
         switch (target) {
             case "system": return "系统框架";
-            case "com.ss.android.ugc.aweme.yyds": return "目标应用(dyyds)";
+            case "*": return "全部应用(通配)";
             case "com.android.systemui": return "系统界面";
             case "com.oplus.screenshot": return "Oplus 截屏";
             case "com.oplus.appplatform": return "Oplus 应用平台";

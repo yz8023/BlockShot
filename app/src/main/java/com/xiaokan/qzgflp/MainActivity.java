@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
         card.addView(title, matchWrap());
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("1.9.4 · 纯 LSPosed 通配（内置 SF 补丁）");
+        subtitle.setText("1.9.5 · 纯 LSPosed 通配（内置 SF 补丁）");
         subtitle.setTextSize(12);
         subtitle.setTextColor(TEXT_SOFT);
         subtitle.setGravity(Gravity.CENTER);
@@ -102,12 +102,12 @@ public final class MainActivity extends Activity {
         scopeButton.setVisibility(View.GONE);
         scopeButton.setOnClickListener(v -> requestMissing());
         card.addView(scopeButton, matchWrap());
-        addText(card, "连接框架后，一次申请本机已安装的全部推荐作用域中尚未授权的项；每次进程启动最多自动申请一次，仍须你确认。dyyds 随系统框架一并自动申请，无需手动勾选。", 13, TEXT_SOFT);
+        addText(card, "连接框架后，一次申请本机已安装的全部推荐作用域中尚未授权的项；每次进程启动最多自动申请一次，仍须你确认。模块通过通配作用域（*）覆盖全部应用进程，无需针对任何具体应用单独勾选。", 13, TEXT_SOFT);
 
         addSection(card, "使用说明");
         addText(card, "① 本版为纯 LSPosed 单模块，不依赖 Magisk。模块在 system_server 启动时自动校验设备指纹，并对 SurfaceFlinger 原生层打补丁（放开截图图层过滤），配合系统层 Hook 实现通配。", 15, TEXT_MAIN);
-        addText(card, "② 在 LSPosed 中启用本模块，作用域勾选「系统框架（system）」，可再加「系统界面」「Oplus 截屏」「Oplus 应用平台」等截图组件，然后重启手机。", 15, TEXT_MAIN);
-        addText(card, "③ 在 LSPosed 中只需勾选「系统框架（system）」，dyyds 会随系统框架一并自动申请授权，无需手动勾选。通配效果以「仅系统组件、不手动勾 dyyds、重启后能截到内容」为准；若仍白屏，用下方诊断导出日志反馈。", 15, TEXT_MAIN);
+        addText(card, "② 在 LSPosed 中启用本模块，作用域勾选「系统框架（system）」与「全部应用(通配)」，可再加「系统界面」「Oplus 截屏」「Oplus 应用平台」等截图组件，然后重启手机。", 15, TEXT_MAIN);
+        addText(card, "③ 模块通过通配作用域（*）注入全部应用进程，对所有应用统一生效，无需针对任何具体应用单独勾选。通配效果以「勾选系统框架 + 通配、重启后能截到任意应用内容」为准；若仍白屏，用下方诊断导出日志反馈。", 15, TEXT_MAIN);
 
         addSection(card, "适配范围");
         addText(card, "Android 9（API 28）起 · 以系统层为主，不保证覆盖应用自定义机制", 15, LILAC);
