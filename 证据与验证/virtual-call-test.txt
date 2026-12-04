@@ -1,0 +1,3 @@
+PASS 400 cases: actual SF call site -> mocked vtable -> actual SF setter -> mocked editState/dirty
+PASS original vs candidate stack, NZCV and all final GPRs except intended x1; correct layerStack and filter byte
+Mocks replace editState/dirty methods and Output object; full linker, Android, SurfaceFlinger and screenshots are NOT exercised.

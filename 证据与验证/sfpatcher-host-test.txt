@@ -1,0 +1,9 @@
+PASS original SF sha256 matches expected
+PASS binary large enough for cave region
+PASS patched sha256 matches expected candidate
+PASS OP1 branch bytes present at 0x2cec58
+PASS OP2 stub bytes present at 0x9df560
+PASS OP3 RX p_filesz = 0x75357c
+PASS OP4 RX p_memsz  = 0x75357c
+PASS patched binary differs from original
+8 SfPatcher host checks passed. Not a device test.

@@ -244,8 +244,10 @@ final class SecureCaptureHooksLegacy {
                             try {
                                 Object arg = param.args[0];
                                 if (arg != null && argsClass.isInstance(arg)) {
+                                    String previous = CaptureTrace.policy(arg);
                                     if (asInt) secureField.setInt(arg, 1);
                                     else secureField.setBoolean(arg, true);
+                                    CaptureTrace.sampled("legacy:" + variant[0], "LEGACY_CAPTURE_ARGS before={" + previous + "} after={" + CaptureTrace.policy(arg) + "}");
                                     if (logged.compareAndSet(false, true))
                                         log("capture args updated in " + variant[0], null);
                                 }

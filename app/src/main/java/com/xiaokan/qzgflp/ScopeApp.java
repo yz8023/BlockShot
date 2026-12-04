@@ -11,6 +11,7 @@ import io.github.libxposed.service.XposedServiceHelper;
 public final class ScopeApp extends Application {
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile XposedService service;
+    final ScopeRequestGate autoScopeGate = new ScopeRequestGate();
     private WeakReference<MainActivity> activity = new WeakReference<>(null);
 
     @Override public void onCreate() {

@@ -1,0 +1,4 @@
+Refusing: source hash mismatch
+PASS wrong original hash refused, no output created
+Refusing to overwrite existing candidate
+PASS pre-existing candidate refused

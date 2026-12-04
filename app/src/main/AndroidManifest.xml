@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- RECOMMENDED_SCOPE_QUERIES -->
     <application
         android:name="com.xiaokan.qzgflp.ScopeApp"
         android:description="@string/module_description"
@@ -15,9 +19,14 @@
         <meta-data android:name="xposedminversion" android:value="82" />
         <meta-data
             android:name="xposeddescription"
-            android:value="解除系统截图与屏幕录像的安全层限制（FLAG_SECURE / Secure Layer），支持 ColorOS 与第三方 root 机型" />
+            android:value="系统捕获实验：纯LSPosed单模块，系统层放开secure/capture限制并内置SurfaceFlinger原生补丁；仅系统组件生效" />
         <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />
 
+        <service android:name="com.xiaokan.qzgflp.DiagnosticService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started bounded local screenshot diagnostics; collects logs while user reproduces in another app, no automatic screen capture or network upload" />
+        </service>
         <activity
             android:name="com.xiaokan.qzgflp.MainActivity"
             android:exported="true">

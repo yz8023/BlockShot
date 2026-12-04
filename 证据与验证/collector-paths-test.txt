@@ -1,0 +1,9 @@
+PASS system SF library
+PASS APEX graphics library
+PASS reject app-private path
+PASS reject unrelated system library
+PASS reject shell metacharacters and traversal
+PASS maps deduplicated and private paths excluded
+PASS only package manager APK paths within allowed roots
+PASS package path injection rejected
+8 collector path tests passed

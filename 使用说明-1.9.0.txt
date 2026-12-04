@@ -1,0 +1,58 @@
+Forinxy 1.9.0 通配最终交付（纯 LSPosed 单模块）
+====================================================
+
+只需一个 LSPosed 模块，不依赖 Magisk。模块在 system_server 启动时
+自动校验设备指纹，并对 SurfaceFlinger 原生层打补丁，配合系统层 Hook
+实现通配。仅限 OPPO PLG110 Android 16（BP2A.250605.015）授权实验环境。
+不勾选 dyyds 或任何普通应用。
+
+一、组件
+1. Forinxy-unblock-1.9.0-wildcard.apk —— LSPosed 模块（系统层 + 原生层）
+   SHA-256: 8f54386050b078839bf748a185c183b44c8d6b6ce541e9366db557e2fe90b138
+
+二、安装步骤
+1. 覆盖安装 APK（固定包名 Forinxy.unblock.screenshort，同签名覆盖）。
+2. 在 LSPosed 中启用模块，作用域勾选：
+   - 系统框架（system）
+   - 系统界面（com.android.systemui）
+   - Oplus 截屏（com.oplus.screenshot）
+   - Oplus 应用平台（com.oplus.appplatform）
+   不勾选 dyyds、不勾选任何普通应用。
+3. 重启手机。模块在 system_server 启动时自动打 SF 补丁。
+
+三、验收标准（不满足不算完成）
+- 不勾选 dyyds，只保留上述系统组件作用域。
+- 重启后，打开目标应用截图，能截到内容（非白屏）。
+- 如仍白屏：在 Forinxy 应用中导出诊断 ZIP，发回后继续排查。
+
+四、日志与报错（可直接保存发回）
+所有报错都写入文件，不需要手抓 logcat：
+1. SF 补丁侧：
+   - /data/adb/forinxy-sf-patch/install.log   安装过程与报错
+   - /data/adb/forinxy-sf-patch/watchdog.log  启动尝试、SF 状态、看门狗动作
+   - /data/local/tmp/forinxy-errors.log       Hook/补丁报错
+   用 Root 文件管理器或 adb 把上述文件保存发回。
+2. LSPosed 侧：
+   - /data/local/tmp/forinxy-errors.log        Hook 安装/热重载/捕获报错
+   - 在 Forinxy 应用内点「导出诊断 ZIP」，hook-errors.log 会自动包含。
+3. 若启动异常（卡开机/黑屏）：模块内置软件看门狗，若上次启动未完成会
+   自动回滚 SF 到原版并记录。把 watchdog.log 和 forinxy-errors.log 发回。
+
+五、回滚
+- 常规：在 LSPosed 中禁用模块并重启，SF 补丁看门狗会自动回滚到原版 SF。
+- 手动回滚：在模块内（如提供按钮）或用 root 执行
+  cp /data/adb/forinxy-sf-patch/original-surfaceflinger /system/bin/surfaceflinger
+  并 chmod 755、chcon surfaceflinger_exec。
+- 卸载：直接卸载模块。
+
+六、安全与边界
+- SF 补丁只匹配指纹 OPPO PLG110 / BP2A.250605.015，原始 SF SHA-256
+  9db4f7a48c6248b22896b057339a12e883141f558224add3c0d4a56c5f6e87bb。
+  系统更新、其他机型、其他 ROM 一律拒绝打补丁。
+- 仅用于已授权课程靶场，遵守法规与设备安全规范。
+- 系统层 Hook 与原生补丁有稳定性风险；先准备框架安全模式与数据备份。
+
+文件清单（安装时核对）：
+- Forinxy-unblock-1.9.0-wildcard.apk
+- 使用说明.txt
+- 源码与验证记录.zip（含补丁源码、测试脚本、证据、离线测试结果）

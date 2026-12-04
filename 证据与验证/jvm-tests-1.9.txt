@@ -1,0 +1,49 @@
+PASS no request in background
+PASS no request without service
+PASS no request if scopes already granted
+PASS no duplicate while pending
+PASS request once when resumed, connected and missing scopes
+PASS no automatic reprompt after rejection, return, or rotation in same process
+PASS manual retry also consumes automatic opportunity
+PASS fresh process has a fresh opportunity
+PASS parallel callbacks can only claim once
+9 pure-Java checks passed. Does not test Android lifecycle or framework dialogs.
+PASS read all six recommendations from modern metadata
+PASS no automatic target scope
+PASS Oplus: system plus three installed recommended components
+PASS already-granted base scopes do not suppress missing OEM requests
+PASS all granted: no request
+PASS virtual system scope needs no PackageManager entry
+PASS all recommended installed: all included
+PASS OEM labels not mislabeled SystemUI
+PASS future component retains readable package ID
+9 catalog checks passed; PackageManager integration not tested.
+PASS initial fake SystemUI installs buffer and two capture hooks
+PASS capture callback updates fake secure field and calls original once
+PASS existing recommended capture scope accepts reload
+PASS saved state uses framework Pair not old-generation module class
+PASS stable IDs prevent duplicate active hooks in fake framework
+PASS failed replacement retains old hook
+PASS obsolete ID retired after new install
+PASS atomic replacement does not unhook invalid matching old handle
+PASS atomic replacement does not unhook invalid matching old handle
+PASS target constructor/native fallback explicitly declines hot reload
+PASS unknown scope declines reload
+PASS uninitialized entry declines reload
+PASS invalid saved state retains old hooks
+PASS system-server/process mismatch retains old hooks
+14 fake-framework checks passed. NOT an Android/framework hot-reload validation.
+PASS capture ordinary subprocess output
+PASS bounded retained output drains remaining subprocess bytes
+PASS permission-like failure preserved, not reported as success
+PASS timeout terminates bounded command without hanging caller
+PASS launch failure captured explicitly
+PASS root logger has independent lifetime cap and does not clear device logs
+PASS stop verifies logcat name and unique session filter
+PASS reject shell metacharacters in session identifier
+PASS never send stop command to init or invalid PID
+PASS root command shell quoting parses
+PASS verified PID cleanup command parses
+PASS export contains evidence but excludes unfinished attachment
+PASS ZIP export refuses symlink outside diagnostic session
+13 host diagnostics checks passed; no Android service, su implementation or SAF UI was exercised.

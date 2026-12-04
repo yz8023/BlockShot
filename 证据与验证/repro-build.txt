@@ -1,0 +1,13 @@
+INPUT SHA256 9db4f7a48c6248b22896b057339a12e883141f558224add3c0d4a56c5f6e87bb
+CANDIDATE SHA256 0734b75c02847a3750eb84704ddbaf05e45413294916f9eeb64b6a548b56f27f
+INPUT SIZE 11353744 OUTPUT SIZE 11353744 RX p_filesz/p_memsz 0x75357c
+CANDIDATE ONLY -- NOT INSTALLABLE OR VALIDATED ON DEVICE
+0x2cec58: b #0x9df560
+0x9df560: stp x16, x17, [sp, #-0x10]!
+0x9df564: ldr w1, [x19, #0x10]
+0x9df568: ldrb w16, [x19, #0x68]
+0x9df56c: cbnz w16, #0x9df574
+0x9df570: orr x1, x1, #0x100000000
+0x9df574: ldp x16, x17, [sp], #0x10
+0x9df578: b #0x2cec5c
+PASS deterministic output equals original candidate

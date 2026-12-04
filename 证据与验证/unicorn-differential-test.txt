@@ -1,0 +1,6 @@
+PASS ELF layout checked, no PT_LOAD overlap; actual changes confined to call site, gap and segment sizes
+PASS PIE base 0x0: all region/stack IDs preserve registers, SP and NZCV; real setter writes intended filter
+PASS PIE base 0x100000000: all region/stack IDs preserve registers, SP and NZCV; real setter writes intended filter
+PASS PIE base 0x7800000000: all region/stack IDs preserve registers, SP and NZCV; real setter writes intended filter
+PASS 1200 deterministic ARM64 executions; regionSampling!=0 unchanged, regionSampling==0 opt-in enabled
+NOT TESTED: full Android linker, boot, vendor guards, SurfaceFlinger callbacks, real screenshot or rollback

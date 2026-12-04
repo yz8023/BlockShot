@@ -13,14 +13,7 @@ import java.util.List;
 
 import io.github.libxposed.api.XposedInterface;
 
-/**
- * Port of LSPosed DisableFlagSecure (io.github.lsposed.disableflagsecure.DisableFlagSecure),
- * as integrated by LuckyTool, targeting the libxposed API 102.
- *
- * Removes secure-layer restrictions for screenshots and screen recordings at the
- * system_server level, so FLAG_SECURE / secure SurfaceFlinger layers (drawn above
- * the kernel by the graphics stack) are captured on any rooted device.
- */
+/** System/capture-process candidate hooks. Not a guarantee of app-independent capture. */
 final class SecureCaptureHooks {
     private static final String TAG = "ForceCapture";
 
@@ -37,13 +30,22 @@ final class SecureCaptureHooks {
     private static final String MIUI_SCREENSHOT = "com.miui.screenshot";
 
     private final XposedInterface module;
+    private final HookSession session;
 
-    SecureCaptureHooks(XposedInterface module) {
+    SecureCaptureHooks(XposedInterface module, HookSession session) {
         this.module = module;
+        this.session = session;
+    }
+
+    private void hook(Executable method, XposedInterface.Hooker callback) {
+        session.install(method, callback);
+        module.log(Log.INFO, TAG, "installed " + method.toGenericString());
     }
 
     private void logError(String msg, Throwable t) {
         module.log(Log.ERROR, TAG, msg, t);
+        CaptureTrace.event("INSTALL_OR_CAPTURE_ERROR " + msg + " " + t.getClass().getSimpleName());
+        ErrorLog.write("SECURE_CAPTURE_HOOK", msg, t);
     }
 
     void deoptimizeSystemServer(ClassLoader cl) {
@@ -175,7 +177,9 @@ final class SecureCaptureHooks {
         Class<?> windowStateClazz = cl.loadClass("com.android.server.wm.WindowState");
         ClassLoader systemServerCl = windowStateClazz.getClassLoader();
         Method isSecureLocked = windowStateClazz.getDeclaredMethod("isSecureLocked");
-        module.hook(isSecureLocked).intercept(chain -> {
+        final java.util.concurrent.atomic.AtomicBoolean seen = new java.util.concurrent.atomic.AtomicBoolean();
+        hook(isSecureLocked, chain -> {
+            if (seen.compareAndSet(false, true)) module.log(Log.INFO, TAG, "first WindowState.isSecureLocked hit");
             if (Build.VERSION.SDK_INT >= 34) {
                 java.lang.StackWalker walker = WalkerHolder.WALKER;
                 boolean match = walker.walk(frames -> frames.anyMatch(frame ->
@@ -226,12 +230,14 @@ final class SecureCaptureHooks {
                     Class<?>[] types = method.getParameterTypes();
                     if (!(name.equals("nativeCaptureDisplay") || name.equals("nativeCaptureLayers"))
                             || types.length == 0 || !argsClass.isAssignableFrom(types[0])) continue;
-                    module.hook(method).intercept(chain -> {
+                    hook(method, chain -> {
                         Object arg = chain.getArg(0);
                         try {
                             if (arg != null && argsClass.isInstance(arg)) {
+                                String previous = CaptureTrace.policy(arg);
                                 if (asInt) secureField.setInt(arg, 1);
                                 else secureField.setBoolean(arg, true);
+                                CaptureTrace.sampled("args:" + variant[0], "CAPTURE_ARGS before={" + previous + "} after={" + CaptureTrace.policy(arg) + "}");
                                 if (logged.compareAndSet(false, true))
                                     module.log(Log.INFO, TAG, "capture args updated in " + variant[0], null);
                             }
@@ -260,7 +266,7 @@ final class SecureCaptureHooks {
         ClassLoader systemServerCl = displayControlClazz.getClassLoader();
         String methodName = Build.VERSION.SDK_INT >= 35 ? "createVirtualDisplay" : "createDisplay";
         Method method = displayControlClazz.getDeclaredMethod(methodName, String.class, boolean.class);
-        module.hook(method).intercept(chain -> {
+        hook(method, chain -> {
             if (Build.VERSION.SDK_INT < 34) {
                 boolean target = false;
                 for (StackTraceElement frame : new Throwable().getStackTrace()) {
@@ -297,7 +303,7 @@ final class SecureCaptureHooks {
                 continue;
             }
             final int flagIndex = n - 2;
-            module.hook(method).intercept(chain -> {
+            hook(method, chain -> {
                 Object owner = chain.getArg(2);
                 if (!(owner instanceof Integer) || (Integer) owner >= 10000 && chain.getArg(1) == null)
                     return chain.proceed();
@@ -316,20 +322,20 @@ final class SecureCaptureHooks {
         Class<?> iBinderClazz = cl.loadClass("android.os.IBinder");
         Class<?> iScreenCaptureObserverClazz = cl.loadClass("android.app.IScreenCaptureObserver");
         Method method = atmsClazz.getDeclaredMethod("registerScreenCaptureObserver", iBinderClazz, iScreenCaptureObserverClazz);
-        module.hook(method).intercept(chain -> null);
+        hook(method, chain -> null);
     }
 
     private void hookWindowManagerService(ClassLoader cl) throws ClassNotFoundException, NoSuchMethodException {
         Class<?> wmsClazz = cl.loadClass("com.android.server.wm.WindowManagerService");
         Class<?> iScreenRecordingCallbackClazz = cl.loadClass("android.window.IScreenRecordingCallback");
         Method method = wmsClazz.getDeclaredMethod("registerScreenRecordingCallback", iScreenRecordingCallbackClazz);
-        module.hook(method).intercept(chain -> false);
+        hook(method, chain -> false);
     }
 
     private void hookActivityManagerService(ClassLoader cl) throws ClassNotFoundException, NoSuchMethodException {
         Class<?> amsClazz = cl.loadClass("com.android.server.am.ActivityManagerService");
         Method method = amsClazz.getDeclaredMethod("checkPermission", String.class, int.class, int.class);
-        module.hook(method).intercept(chain -> {
+        hook(method, chain -> {
             String permission = (String) chain.getArg(0);
             if ("android.permission.CAPTURE_BLACKOUT_CONTENT".equals(permission)) {
                 Object[] args = chain.getArgs().toArray();
@@ -354,13 +360,13 @@ final class SecureCaptureHooks {
         }
         Class<?> bufferClazz = cl.loadClass(className);
         Method method = bufferClazz.getDeclaredMethod("containsSecureLayers");
-        module.hook(method).intercept(chain -> false);
+        hook(method, chain -> false);
     }
 
     private void hookOplusScreenCapture(ClassLoader cl) throws ClassNotFoundException, NoSuchMethodException {
         Class<?> builderClazz = cl.loadClass("com.oplus.screenshot.OplusScreenCapture$CaptureArgs$Builder");
         Method method = builderClazz.getDeclaredMethod("setUid", long.class);
-        module.hook(method).intercept(chain -> {
+        hook(method, chain -> {
             Object[] args = chain.getArgs().toArray();
             args[0] = -1L;
             return chain.proceed(args);
@@ -390,7 +396,7 @@ final class SecureCaptureHooks {
         List<String> list = Arrays.asList(names);
         for (Method method : clazz.getDeclaredMethods()) {
             if (list.contains(method.getName())) {
-                module.hook(method).intercept(hooker);
+                hook(method, hooker);
             }
         }
     }

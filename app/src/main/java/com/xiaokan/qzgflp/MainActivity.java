@@ -12,7 +12,6 @@ import android.widget.TextView;
 import android.widget.Button;
 import android.os.Handler;
 import android.os.Looper;
-import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -23,14 +22,17 @@ public final class MainActivity extends Activity {
 
     private final ExecutorService scopeWorker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
+    private DiagnosticPanel diagnostics;
+    private String lastActualScope = "not queried";
     private TextView scopeStatus;
     private Button scopeButton;
     private int queryGeneration;
     private boolean visible;
+    private boolean resumed;
+    private XposedService requestService;
     private boolean requestPending;
     private int requestGeneration;
     private final List<String> missing = new ArrayList<>();
-    private static final List<String> REQUIRED = Arrays.asList("system", "com.android.systemui");
 
     private static final int PINK = 0xFFFF8FB1;
     private static final int PINK_DEEP = 0xFFD65582;
@@ -78,7 +80,7 @@ public final class MainActivity extends Activity {
         card.addView(title, matchWrap());
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("1.4.0 实验版 · 系统层 · API 102 / legacy");
+        subtitle.setText("1.9.0 · 纯 LSPosed 通配（内置 SF 补丁）");
         subtitle.setTextSize(12);
         subtitle.setTextColor(TEXT_SOFT);
         subtitle.setGravity(Gravity.CENTER);
@@ -86,6 +88,7 @@ public final class MainActivity extends Activity {
         card.addView(subtitle, matchWrap());
 
         card.addView(divider(), matchWrap());
+        diagnostics = new DiagnosticPanel(this, card, () -> scopeStatus == null ? "scope UI not ready" : scopeStatus.getText().toString() + "\nall_authorized_scopes=" + lastActualScope);
 
         addSection(card, "作用域状态");
         scopeStatus = new TextView(this);
@@ -95,20 +98,23 @@ public final class MainActivity extends Activity {
         scopeStatus.setText("正在连接框架服务…");
         card.addView(scopeStatus, matchWrap());
         scopeButton = new Button(this);
-        scopeButton.setText("申请缺失的系统作用域");
+        scopeButton.setText("申请全部缺失的推荐作用域");
         scopeButton.setVisibility(View.GONE);
         scopeButton.setOnClickListener(v -> requestMissing());
         card.addView(scopeButton, matchWrap());
-        addText(card, "仅检测并申请系统框架与系统界面，不申请普通应用。授权后需重启；其他厂商截图组件可在管理器按需勾选。", 13, TEXT_SOFT);
+        addText(card, "连接框架后，一次申请本机已安装的全部推荐系统组件中尚未授权的项；每次进程启动最多自动申请一次，仍须你确认。不自动申请 dyyds 或普通应用。", 13, TEXT_SOFT);
 
         addSection(card, "使用说明");
-        addText(card, "① 在 LSPosed 中启用本模块，作用域勾选「系统框架（system）」，可再加「系统界面」「Oplus 截屏」「Oplus 应用平台」等截图组件，然后重启手机。", 15, TEXT_MAIN);
-        addText(card, "② 尝试从系统及截图组件处理 FLAG_SECURE、安全层和录屏截图；实际效果取决于 ROM、权限及渲染路径，不保证所有应用或 DRM 内容均可捕获。", 15, TEXT_MAIN);
-        addText(card, "③ 手机需要已 Root 并装有兼容 Xposed 的框架。自动申请需要现代服务；厂商与版本兼容性需逐机验证。", 15, TEXT_MAIN);
+        addText(card, "① 本版为纯 LSPosed 单模块，不依赖 Magisk。模块在 system_server 启动时自动校验设备指纹，并对 SurfaceFlinger 原生层打补丁（放开截图图层过滤），配合系统层 Hook 实现通配。", 15, TEXT_MAIN);
+        addText(card, "② 在 LSPosed 中启用本模块，作用域勾选「系统框架（system）」，可再加「系统界面」「Oplus 截屏」「Oplus 应用平台」等截图组件，然后重启手机。", 15, TEXT_MAIN);
+        addText(card, "③ 不勾选 dyyds 或任何普通应用。通配效果以「仅系统组件、不勾 dyyds、重启后能截到内容」为准；若仍白屏，用下方诊断导出日志反馈。", 15, TEXT_MAIN);
 
         addSection(card, "适配范围");
         addText(card, "Android 9（API 28）起 · 以系统层为主，不保证覆盖应用自定义机制", 15, LILAC);
         addText(card, "包含 HyperOS / One UI / ColorOS 的候选兼容路径，未逐机验证", 15, LILAC);
+
+        addSection(card, "更新与重启");
+        addText(card, "从 1.5.x 升级本版，仍需重启一次：旧版没有热重载交接。之后仅当现代 API102 框架支持并执行热重载、进程已注入且日志确认交接成功时，系统组件代码更新才可能免重启。新增作用域、旧框架及课程目标回退不支持免重启生效。", 14, TEXT_MAIN);
 
         addSection(card, "小提示");
         addText(card, "请在授权设备使用。系统框架 Hook 有稳定性和隐私风险；停用模块并重启可回退，建议先准备框架安全模式。", 15, TEXT_SOFT);
@@ -125,23 +131,46 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         visible = true;
+        if (diagnostics != null) diagnostics.onStart();
         ((ScopeApp) getApplication()).attach(this);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
         refreshScope();
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        super.onPause();
     }
 
     @Override protected void onStop() {
         visible = false;
+        if (diagnostics != null) diagnostics.onStop();
         queryGeneration++;
         ((ScopeApp) getApplication()).detach(this);
         super.onStop();
     }
 
     @Override protected void onDestroy() {
+        if (diagnostics != null) diagnostics.onDestroy();
         scopeWorker.shutdownNow();
         super.onDestroy();
     }
 
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (diagnostics != null) diagnostics.onResult(request, result, data);
+    }
+
     void onScopeServiceChanged() {
+        if (requestPending && requestService != ((ScopeApp) getApplication()).service()) {
+            requestGeneration++;
+            requestPending = false;
+            requestService = null;
+        }
         if (visible) refreshScope();
     }
 
@@ -153,48 +182,82 @@ public final class MainActivity extends Activity {
         missing.clear();
         scopeButton.setVisibility(View.GONE);
         if (service == null) {
-            scopeStatus.setText("尚未连接现代框架服务。请先在 LSPosed 启用本模块并返回；如果是旧版框架，请在管理器手动勾选系统框架及系统界面。无法仅凭未连接判断模块是否启用。");
+            scopeStatus.setText("尚未连接现代框架服务，无法提交作用域申请。请先在 LSPosed 启用本模块并重新打开页面。旧版框架或不提供此服务的实现需手动勾选；模块不能自行授予权限。");
+            scopeButton.setText("重新检测框架服务");
+            scopeButton.setVisibility(View.VISIBLE);
+            scopeButton.setEnabled(true);
             return;
         }
         scopeStatus.setText("正在读取框架的实际作用域…");
         scopeWorker.execute(() -> {
             try {
                 List<String> actual = service.getScope();
-                List<String> absent = new ArrayList<>();
+                final String framework = describeFramework(service);
                 if (actual == null) throw new IllegalStateException("框架返回空的作用域结果");
-                for (String target : REQUIRED) if (!actual.contains(target)) absent.add(target);
+                List<String> recommended = ScopeCatalog.recommended();
+                List<String> applicable = ScopeCatalog.applicable(recommended, target -> {
+                    try {
+                        getPackageManager().getApplicationInfo(target, 0);
+                        return true;
+                    } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
+                });
+                List<String> skipped = new ArrayList<>(recommended);
+                skipped.removeAll(applicable);
+                List<String> absent = ScopeCatalog.missing(applicable, actual);
+                final String coverage = "\n本机适用：" + pretty(applicable)
+                        + (skipped.isEmpty() ? "" : "\n本机未安装：" + pretty(skipped));
                 main.post(() -> {
                     if (!visible || generation != queryGeneration || app.service() != service) return;
+                    lastActualScope = actual.toString();
                     missing.clear(); missing.addAll(absent);
                     if (absent.isEmpty()) {
-                        scopeStatus.setText("已授权系统框架与系统界面。作用域授权不代表 Hook 已生效；变更后请重启设备并实际截图验证。");
+                        scopeStatus.setText(framework + coverage + "\n本机全部推荐项已授权，无需重复申请。授权不代表通配生效；新增系统作用域仍需重启。");
                         scopeButton.setVisibility(View.GONE);
                     } else {
-                        scopeStatus.setText("缺少：" + pretty(absent) + "。点击下方按钮向框架申请，须在框架弹窗中确认。");
+                        scopeStatus.setText(framework + coverage + "\n缺少：" + pretty(absent)
+                                + "。将尝试主动申请；已申请或被拒绝后，可用下方按钮重试。");
+                        scopeButton.setText("申请全部缺失的推荐作用域");
                         scopeButton.setVisibility(View.VISIBLE);
                         scopeButton.setEnabled(!requestPending);
+                        if (app.autoScopeGate.claim(resumed, app.service() == service,
+                                !missing.isEmpty(), requestPending)) requestMissing();
                     }
                 });
             } catch (Throwable e) {
                 main.post(() -> {
                     if (!visible || generation != queryGeneration || app.service() != service) return;
                     scopeStatus.setText("读取作用域失败：" + e.getClass().getSimpleName() + "。请在 LSPosed 中手动核对，返回页面可重新检测。");
-                    scopeButton.setVisibility(View.GONE);
+                    scopeButton.setText("重新检测作用域");
+                    scopeButton.setVisibility(View.VISIBLE);
+                    scopeButton.setEnabled(true);
                 });
             }
         });
     }
 
+    private String describeFramework(XposedService service) {
+        try {
+            return service.getFrameworkName() + " " + service.getFrameworkVersion()
+                    + " · 服务 API " + service.getApiVersion();
+        } catch (Throwable ignored) {
+            return "现代框架服务已连接（版本信息不可用）";
+        }
+    }
+
     private String pretty(List<String> targets) {
         List<String> names = new ArrayList<>();
-        for (String target : targets) names.add(target.equals("system") ? "系统框架" : "系统界面");
+        for (String target : targets) names.add(ScopeCatalog.label(target));
         return android.text.TextUtils.join("、", names);
     }
 
     private void requestMissing() {
         ScopeApp app = (ScopeApp) getApplication();
         XposedService service = app.service();
-        if (service == null || missing.isEmpty() || requestPending) { refreshScope(); return; }
+        if (!resumed || isFinishing() || isDestroyed()) return;
+        if (requestPending) return;
+        if (service == null || missing.isEmpty()) { refreshScope(); return; }
+        app.autoScopeGate.markManualAttempt();
+        requestService = service;
         List<String> targets = new ArrayList<>(missing);
         requestPending = true;
         final int requestId = ++requestGeneration;
@@ -207,6 +270,7 @@ public final class MainActivity extends Activity {
                         main.post(() -> {
                             if (requestId != requestGeneration || app.service() != service) return;
                             requestPending = false;
+                            requestService = null;
                             refreshScope();
                         });
                     }
@@ -214,6 +278,7 @@ public final class MainActivity extends Activity {
                         main.post(() -> {
                             if (requestId != requestGeneration || app.service() != service) return;
                             requestPending = false;
+                            requestService = null;
                             if (visible) {
                                 scopeStatus.setText("申请未完成：" + message + "。可在管理器手动勾选后返回检测。");
                                 scopeButton.setVisibility(View.VISIBLE);
@@ -226,8 +291,10 @@ public final class MainActivity extends Activity {
                 main.post(() -> {
                     if (requestId != requestGeneration || app.service() != service) return;
                     requestPending = false;
+                    requestService = null;
                     if (visible) {
                         scopeStatus.setText("申请失败：" + e.getClass().getSimpleName() + "。请手动在管理器中勾选。");
+                        scopeButton.setVisibility(View.VISIBLE);
                         scopeButton.setEnabled(true);
                     }
                 });
@@ -238,8 +305,10 @@ public final class MainActivity extends Activity {
         main.postDelayed(() -> {
             if (requestPending && requestId == requestGeneration) {
                 requestPending = false;
+                requestService = null;
                 if (visible && app.service() == service) {
                     scopeStatus.setText("等待框架确认超时；请检查弹窗或手动勾选后返回检测。");
+                    scopeButton.setVisibility(View.VISIBLE);
                     scopeButton.setEnabled(true);
                 }
             }
