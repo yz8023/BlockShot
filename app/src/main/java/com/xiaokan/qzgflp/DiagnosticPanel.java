@@ -15,13 +15,13 @@ import java.util.function.Supplier;
 
 /** UI only; recording continues in a non-exported foreground service. */
 final class DiagnosticPanel {
-    private static final int IMAGE = 1701, ZIP = 1702, SYSTEM_FILES = 1704;
+    private static final int IMAGE = 1701, ZIP = 1702, SYSTEM_FILES = 1704, LOGS = 1705;
     private final Activity activity;
     private final Supplier<String> scopeReport;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final TextView state;
-    private final Button start, stop, attach, export, delete, systemFiles;
+    private final Button start, stop, attach, export, delete, systemFiles, exportLogs;
     private boolean visible, working;
     private File exportSession;
     private final Runnable refresh = new Runnable() {
@@ -65,6 +65,13 @@ final class DiagnosticPanel {
                 .setMessage("将删除本模块内的诊断文件及附加图片，不会删除相册原图或已导出的ZIP。")
                 .setPositiveButton("删除", (d,w) -> run(() -> { DiagnosticStore.delete(DiagnosticStore.root(activity)); return "本机诊断已删除"; }))
                 .setNegativeButton("取消", null).show());
+        exportLogs = button(parent, "导出日志到目录", () -> new AlertDialog.Builder(activity).setTitle("导出日志")
+                .setMessage("将模块的错误日志（forinxy-errors.log）导出到你选择的目录。日志保存在应用内部存储，不会自动上传。")
+                .setPositiveButton("选择目录并导出", (d,w) -> {
+                    try { activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("*/*")
+                            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "forinxy-errors.log"), LOGS); }
+                    catch (Exception e) { message("打开文件保存器失败：" + e.getMessage()); }
+                }).setNegativeButton("取消", null).show());
         update();
     }
     private Button button(LinearLayout parent, String text, Runnable action) {
@@ -93,6 +100,7 @@ final class DiagnosticPanel {
         start.setEnabled(!busy && !working); stop.setEnabled(busy); systemFiles.setEnabled(!busy && !working);
         attach.setEnabled(!busy && !working && latest != null);
         export.setEnabled(!busy && !working && latest != null); delete.setEnabled(!busy && !working && latest != null);
+        exportLogs.setEnabled(!busy && !working);
     }
     private interface Task { String run() throws Exception; }
     private void run(Task task) {
@@ -108,11 +116,21 @@ final class DiagnosticPanel {
         if (!activity.isFinishing() && !activity.isDestroyed()) new AlertDialog.Builder(activity).setMessage(text).setPositiveButton("确定", null).show();
     }
     boolean onResult(int request, int result, Intent data) {
-        if (request != IMAGE && request != ZIP && request != SYSTEM_FILES) return false;
+        if (request != IMAGE && request != ZIP && request != SYSTEM_FILES && request != LOGS) return false;
         if (result != Activity.RESULT_OK || data == null || data.getData() == null) return true;
         Uri uri = data.getData();
         if (DiagnosticService.busy) { message("正在采集，请先停止"); return true; }
-        if (request == SYSTEM_FILES) {
+        if (request == LOGS) {
+            run(() -> {
+                String logText = ErrorLog.read();
+                if (logText.isEmpty()) return "暂无错误日志。";
+                OutputStream out = activity.getContentResolver().openOutputStream(uri, "w");
+                if (out == null) throw new IOException("无法写入选择的位置");
+                try { out.write(logText.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+                finally { out.close(); }
+                return "日志已导出到你选择的目录（" + ErrorLog.path() + "，" + logText.length() + " 字符）。请检查后把文件发到对话中。";
+            });
+        } else if (request == SYSTEM_FILES) {
             run(() -> {
                 OutputStream out = activity.getContentResolver().openOutputStream(uri, "w");
                 if (out == null) throw new IOException("无法写入选择的位置");
