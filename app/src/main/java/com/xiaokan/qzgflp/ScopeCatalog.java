@@ -45,6 +45,7 @@ final class ScopeCatalog {
     static String label(String target) {
         switch (target) {
             case "system": return "系统框架";
+            case "com.ss.android.ugc.aweme.yyds": return "目标应用(dyyds)";
             case "com.android.systemui": return "系统界面";
             case "com.oplus.screenshot": return "Oplus 截屏";
             case "com.oplus.appplatform": return "Oplus 应用平台";
