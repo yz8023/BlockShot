@@ -15,12 +15,8 @@ import java.util.List;
  * Magisk module: the LSPosed module performs the same exact-fingerprint
  * patch, backup, rollback and logging itself.
  *
- * Safety:
- *  - Only patches when the original SF SHA-256 matches exactly.
- *  - Keeps a backup of the original binary for rollback.
- *  - Software watchdog: if the previous boot did not complete while the
- *    patch was applied, the next system_server start restores the original.
- *  - All steps and errors are written to ErrorLog and state files.
+ * Android 16 (API 36) mounts /system read-only; applyPatch and rollback remount
+ * /system as rw before writing and remount as ro afterwards.
  */
 final class SfPatcher {
     private static final String TAG = "ForceCapture";
@@ -99,10 +95,13 @@ final class SfPatcher {
                 log("rollback: no original backup found");
                 return false;
             }
-            // Copy backup back to SF path with root.
-            String cmd = "cp -f " + STATE_ORIG_BAK + " " + SF_PATH
+            // Copy backup back to SF path with root. Remount /system rw first
+            // because Android 16 mounts it read-only.
+            String cmd = "mount -o remount,rw /system 2>/dev/null || mount -o remount,rw / && cp -f "
+                    + STATE_ORIG_BAK + " " + SF_PATH
                     + " && chmod 755 " + SF_PATH
-                    + " && chcon u:object_r:surfaceflinger_exec:s0 " + SF_PATH;
+                    + " && chcon u:object_r:surfaceflinger_exec:s0 " + SF_PATH
+                    + " && mount -o remount,ro /system 2>/dev/null || mount -o remount,ro /";
             CommandCapture.Result r = CommandCapture.run(
                     java.util.Arrays.asList("su", "-c", "exec " + cmd), 64 * 1024, 30);
             boolean ok = r.exit == 0;
@@ -151,9 +150,11 @@ final class SfPatcher {
                 ErrorLog.write("SF_PATCHER", "failed to write patched temp", null);
                 return false;
             }
-            String cmd = "cp -f " + tmp.getAbsolutePath() + " " + SF_PATH
+            String cmd = "mount -o remount,rw /system 2>/dev/null || mount -o remount,rw / && cp -f "
+                    + tmp.getAbsolutePath() + " " + SF_PATH
                     + " && chmod 755 " + SF_PATH
-                    + " && chcon u:object_r:surfaceflinger_exec:s0 " + SF_PATH;
+                    + " && chcon u:object_r:surfaceflinger_exec:s0 " + SF_PATH
+                    + " && mount -o remount,ro /system 2>/dev/null || mount -o remount,ro /";
             CommandCapture.Result r = CommandCapture.run(
                     java.util.Arrays.asList("su", "-c", "exec " + cmd), 64 * 1024, 30);
             boolean ok = r.exit == 0;

@@ -1,4 +1,4 @@
-# BlockShot / ForceCapture 1.9.0
+# BlockShot / ForceCapture 1.9.1
 
 纯 LSPosed 单模块，不依赖 Magisk。系统层放开 secure/capture 限制，并在
 system_server 启动时自动对 SurfaceFlinger 原生层打补丁（放开截图图层过滤），
@@ -15,11 +15,12 @@ system_server 启动时自动对 SurfaceFlinger 原生层打补丁（放开截�
 
 ## 下载
 
+- [1.9.1 APK（GitHub Releases）](https://github.com/yz8023/BlockShot/releases/tag/v1.9.1)
 - [1.9.0 APK（GitHub Releases）](https://github.com/yz8023/BlockShot/releases/tag/v1.9.0)
 
 ## 启用与作用域
 
-1. 覆盖安装 1.9.0 APK（固定包名 `Forinxy.unblock.screenshort`，同签名覆盖）。
+1. 覆盖安装 1.9.1 APK（固定包名 `Forinxy.unblock.screenshort`，同签名覆盖）。
 2. 在 LSPosed 中启用模块，作用域勾选：
    - 系统框架（system）
    - 系统界面（com.android.systemui）
@@ -27,7 +28,7 @@ system_server 启动时自动对 SurfaceFlinger 原生层打补丁（放开截�
    - Oplus 应用平台（com.oplus.appplatform）
    **不勾选 dyyds 或任何普通应用。**
 3. 重启手机。模块在 system_server 启动时自动校验设备指纹并对 SurfaceFlinger
-   打原生补丁。
+   打原生补丁（先 remount /system 为读写，写入后恢复只读）。
 4. 打开目标应用截图，验证能截到内容（非白屏）。
 
 ## 验收标准
@@ -53,7 +54,16 @@ system_server 启动时自动对 SurfaceFlinger 原生层打补丁（放开截�
   `cp /data/adb/forinxy-sf-patch/original-surfaceflinger /system/bin/surfaceflinger`。
 - 系统层 Hook 与原生补丁有稳定性风险；仅在授权设备测试，先准备安全模式与备份。
 
-## 本版变化（1.9.0）
+## 本版变化
+
+### 1.9.1（修复）
+
+- **修复 SF 补丁写入失败**：1.9.0 直接 `cp` 写 `/system/bin/surfaceflinger`，
+  但 Android 16 的 `/system` 为只读分区，写入静默失败，补丁从未生效，截屏仍
+  空白。1.9.1 在写入前先 `mount -o remount,rw /system`，写入后
+  `mount -o remount,ro /system`，确保补丁真正落盘。
+
+### 1.9.0
 
 - **纯 LSPosed 单模块**：SF 原生补丁器 `SfPatcher` 内置，用 root 在运行时校验
   指纹与原始哈希、精确写入补丁字节、备份、验证、回滚，无需 Magisk。
