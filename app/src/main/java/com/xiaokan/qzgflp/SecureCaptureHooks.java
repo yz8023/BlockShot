@@ -1,9 +1,13 @@
 package com.xiaokan.qzgflp;
 
+import android.app.Activity;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.util.Log;
 import android.view.SurfaceControl;
+import android.view.SurfaceView;
+import android.view.Window;
+import android.view.WindowManager;
 
 import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
@@ -151,6 +155,125 @@ final class SecureCaptureHooks {
                 logError("hook Oplus failed", t);
             }
         }
+
+        // Global framework hooks: these classes are loaded by the boot class loader
+        // and shared across all processes. Hooking them in system_server makes the
+        // secure-flag removal effective for ALL apps (including dyyds) without
+        // needing to scope the target package.
+        try {
+            hookGlobalSecureFlags(cl);
+        } catch (Throwable t) {
+            logError("hookGlobalSecureFlags failed", t);
+        }
+    }
+
+    /**
+     * Hook framework secure-flag methods globally. SurfaceControl, Window,
+     * WindowManagerGlobal, SurfaceView, and Activity are boot-class-loader types
+     * shared by every process, so hooks installed here affect all apps.
+     */
+    private void hookGlobalSecureFlags(ClassLoader cl) throws Exception {
+        int installed = 0;
+        final int SECURE = 0x2000;
+
+        // Window.setFlags: strip FLAG_SECURE from the flags argument.
+        try {
+            Method setFlags = Window.class.getDeclaredMethod("setFlags", int.class, int.class);
+            hook(setFlags, chain -> {
+                int flags = (Integer) chain.getArg(0);
+                if ((flags & SECURE) == 0) return chain.proceed();
+                Object[] args = chain.getArgs().toArray();
+                args[0] = flags & ~SECURE;
+                module.log(Log.INFO, TAG, "global Window.setFlags removed FLAG_SECURE", null);
+                return chain.proceed(args);
+            });
+            installed++;
+        } catch (Throwable t) { logError("global Window.setFlags failed", t); }
+
+        // Window.setAttributes: strip FLAG_SECURE from LayoutParams.
+        try {
+            Method setAttrs = Window.class.getDeclaredMethod("setAttributes", WindowManager.LayoutParams.class);
+            hook(setAttrs, chain -> {
+                Object a = chain.getArg(0);
+                if (a instanceof WindowManager.LayoutParams && (((WindowManager.LayoutParams) a).flags & SECURE) != 0) {
+                    ((WindowManager.LayoutParams) a).flags &= ~SECURE;
+                    module.log(Log.INFO, TAG, "global Window.setAttributes removed FLAG_SECURE", null);
+                }
+                return chain.proceed();
+            });
+            installed++;
+        } catch (Throwable t) { logError("global Window.setAttributes failed", t); }
+
+        // WindowManagerGlobal.addView/updateViewLayout: strip FLAG_SECURE from LayoutParams.
+        try {
+            Class<?> wmg = Class.forName("android.view.WindowManagerGlobal");
+            for (Method method : wmg.getDeclaredMethods()) {
+                if (!method.getName().equals("addView") && !method.getName().equals("updateViewLayout")) continue;
+                hook(method, chain -> {
+                    for (Object a : chain.getArgs())
+                        if (a instanceof WindowManager.LayoutParams && (((WindowManager.LayoutParams) a).flags & SECURE) != 0) {
+                            ((WindowManager.LayoutParams) a).flags &= ~SECURE;
+                        }
+                    return chain.proceed();
+                });
+                installed++;
+            }
+        } catch (Throwable t) { logError("global WindowManagerGlobal failed", t); }
+
+        // SurfaceControl.Builder.setSecure: force false.
+        try {
+            Class<?> builder = Class.forName("android.view.SurfaceControl$Builder");
+            Method setSecure = builder.getDeclaredMethod("setSecure", boolean.class);
+            hook(setSecure, chain -> {
+                if (!Boolean.TRUE.equals(chain.getArg(0))) return chain.proceed();
+                Object[] args = chain.getArgs().toArray(); args[0] = false;
+                module.log(Log.INFO, TAG, "global SurfaceControl.Builder.setSecure(true) -> false", null);
+                return chain.proceed(args);
+            });
+            installed++;
+        } catch (Throwable t) { logError("global SurfaceControl.Builder.setSecure failed", t); }
+
+        // SurfaceControl.Transaction.setSecure: force false.
+        try {
+            Class<?> transaction = Class.forName("android.view.SurfaceControl$Transaction");
+            Class<?> control = Class.forName("android.view.SurfaceControl");
+            Method setSecure = transaction.getDeclaredMethod("setSecure", control, boolean.class);
+            hook(setSecure, chain -> {
+                if (!Boolean.TRUE.equals(chain.getArg(1))) return chain.proceed();
+                Object[] args = chain.getArgs().toArray(); args[1] = false;
+                module.log(Log.INFO, TAG, "global SurfaceControl.Transaction.setSecure(true) -> false", null);
+                return chain.proceed(args);
+            });
+            installed++;
+        } catch (Throwable t) { logError("global SurfaceControl.Transaction.setSecure failed", t); }
+
+        // SurfaceView.setSecure: force false (framework class, affects all SurfaceViews).
+        try {
+            Method svSetSecure = SurfaceView.class.getDeclaredMethod("setSecure", boolean.class);
+            hook(svSetSecure, chain -> {
+                if (!Boolean.TRUE.equals(chain.getArg(0))) return chain.proceed();
+                Object[] args = chain.getArgs().toArray(); args[0] = false;
+                module.log(Log.INFO, TAG, "global SurfaceView.setSecure(true) -> false", null);
+                return chain.proceed(args);
+            });
+            installed++;
+        } catch (Throwable t) { logError("global SurfaceView.setSecure failed", t); }
+
+        // Activity.setRecentsScreenshotEnabled: force true for all activities.
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                Method setRecents = Activity.class.getDeclaredMethod("setRecentsScreenshotEnabled", boolean.class);
+                hook(setRecents, chain -> {
+                    if (!Boolean.FALSE.equals(chain.getArg(0))) return chain.proceed();
+                    Object[] args = chain.getArgs().toArray(); args[0] = true;
+                    module.log(Log.INFO, TAG, "global Activity.setRecentsScreenshotEnabled -> true", null);
+                    return chain.proceed(args);
+                });
+                installed++;
+            } catch (Throwable t) { logError("global Activity.setRecentsScreenshotEnabled failed", t); }
+        }
+
+        module.log(Log.INFO, TAG, "global secure-flag hooks installed: " + installed, null);
     }
 
     void hookPackage(String packageName, ClassLoader cl) {
